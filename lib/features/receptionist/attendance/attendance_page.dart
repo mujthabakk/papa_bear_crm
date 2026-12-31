@@ -6,7 +6,7 @@ import 'package:papa_bear_crm/core/theme/pb_theme.dart';
 import 'package:papa_bear_crm/core/widgets/pb_controls.dart';
 import 'package:papa_bear_crm/core/widgets/pb_modal.dart';
 import 'package:papa_bear_crm/core/widgets/pb_toast.dart';
-import 'package:papa_bear_crm/data/mock/crm_controller.dart';
+import 'package:papa_bear_crm/data/crm/crm_controller.dart';
 
 class AttendancePage extends ConsumerWidget {
   const AttendancePage({super.key});
@@ -59,8 +59,9 @@ class AttendancePage extends ConsumerWidget {
                         PbChoice(
                           label: mark.label,
                           selected: member.today == mark,
-                          onTap: () {
-                            final error = ref.read(crmProvider.notifier).markAttendance(member.id, mark);
+                          onTap: () async {
+                            final error = await (ref.read(crmProvider.notifier).markAttendance(member.id, mark));
+                            if (!context.mounted) return;
                             if (error != null) showPbToast(context, error);
                           },
                         ),
@@ -108,8 +109,9 @@ class AttendancePage extends ConsumerWidget {
               children: [
                 PbButton(
                   label: 'Save correction',
-                  onPressed: () {
-                    final error = ref.read(crmProvider.notifier).editPastAttendance(member.id, day, mark);
+                  onPressed: () async {
+                    final error = await (ref.read(crmProvider.notifier).editPastAttendance(member.id, day, mark));
+                    if (!context.mounted) return;
                     if (error != null) {
                       showPbToast(context, error);
                       return;

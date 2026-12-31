@@ -7,8 +7,8 @@ import 'package:papa_bear_crm/core/theme/pb_theme.dart';
 import 'package:papa_bear_crm/core/widgets/pb_controls.dart';
 import 'package:papa_bear_crm/core/widgets/pb_modal.dart';
 import 'package:papa_bear_crm/core/widgets/pb_toast.dart';
-import 'package:papa_bear_crm/data/mock/crm_controller.dart';
-import 'package:papa_bear_crm/data/mock/crm_state.dart';
+import 'package:papa_bear_crm/data/crm/crm_controller.dart';
+import 'package:papa_bear_crm/data/crm/crm_state.dart';
 import 'package:papa_bear_crm/core/navigation/role_path.dart';
 
 class SalaryPage extends ConsumerStatefulWidget {
@@ -103,6 +103,7 @@ class _SalaryPageState extends ConsumerState<SalaryPage> {
     final hours = TextEditingController(text: '48');
     final days = TextEditingController(text: '2');
     final percent = TextEditingController(text: people.first.commissionPercent == 0 ? '10' : people.first.commissionPercent.toStringAsFixed(0));
+    final advance = TextEditingController();
     showPbModal<void>(
       context: context,
       kicker: 'Payroll',
@@ -118,6 +119,7 @@ class _SalaryPageState extends ConsumerState<SalaryPage> {
             daily.text = person.dailyRate == 0 ? '' : person.dailyRate.toStringAsFixed(0);
             hourly.text = person.hourlyRate == 0 ? '' : person.hourlyRate.toStringAsFixed(0);
             percent.text = person.commissionPercent == 0 ? '10' : person.commissionPercent.toStringAsFixed(0);
+            advance.clear();
             setLocal(() {});
           }
 
@@ -128,8 +130,8 @@ class _SalaryPageState extends ConsumerState<SalaryPage> {
               children: [
                 PbButton(
                   label: 'Save payroll',
-                  onPressed: () {
-                    final error = ref.read(crmProvider.notifier).createPayroll(
+                  onPressed: () async {
+                    final error = await (ref.read(crmProvider.notifier).createPayroll(
                       staffId: staffId,
                       month: _month,
                       kind: kind,
@@ -139,7 +141,9 @@ class _SalaryPageState extends ConsumerState<SalaryPage> {
                       hoursWorked: double.tryParse(hours.text) ?? 0,
                       presentDays: int.tryParse(days.text) ?? 0,
                       commissionPercent: double.tryParse(percent.text) ?? 0,
-                    );
+                      advanceRecovery: double.tryParse(advance.text) ?? 0,
+                    ));
+                    if (!context.mounted) return;
                     if (error != null) {
                       showPbToast(context, error);
                       return;
@@ -189,7 +193,21 @@ class _SalaryPageState extends ConsumerState<SalaryPage> {
                 PbField(label: 'Hours worked this month', controller: hours, number: true),
                 const SizedBox(height: 8),
               ],
-              if (needsPercent) PbField(label: 'Commission percent', controller: percent, number: true, hint: 'Taken from their service sales'),
+              if (needsPercent) ...[
+                PbField(label: 'Commission percent', controller: percent, number: true, hint: 'Taken from their service sales'),
+                const SizedBox(height: 8),
+              ],
+              Builder(
+                builder: (context) {
+                  final owed = people.firstWhere((member) => member.id == staffId).advanceBalance;
+                  return PbField(
+                    label: 'Advance to recover (owes ${inr(owed)})',
+                    controller: advance,
+                    number: true,
+                    hint: owed > 0 ? 'Up to ${owed.toStringAsFixed(0)}' : 'No advance to recover',
+                  );
+                },
+              ),
             ],
           );
         },
@@ -212,12 +230,13 @@ class _SalaryPageState extends ConsumerState<SalaryPage> {
               children: [
                 PbButton(
                   label: 'Confirm payment',
-                  onPressed: () {
-                    final error = ref.read(crmProvider.notifier).markSalaryPaid(
+                  onPressed: () async {
+                    final error = await (ref.read(crmProvider.notifier).markSalaryPaid(
                       salaryId: slip.id,
                       mode: mode,
                       reference: reference.text,
-                    );
+                    ));
+                    if (!context.mounted) return;
                     if (error != null) {
                       showPbToast(context, error);
                       return;

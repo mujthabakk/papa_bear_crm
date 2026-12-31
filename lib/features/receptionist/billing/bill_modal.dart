@@ -6,7 +6,7 @@ import 'package:papa_bear_crm/core/theme/pb_theme.dart';
 import 'package:papa_bear_crm/core/widgets/pb_controls.dart';
 import 'package:papa_bear_crm/core/widgets/pb_modal.dart';
 import 'package:papa_bear_crm/core/widgets/pb_toast.dart';
-import 'package:papa_bear_crm/data/mock/crm_controller.dart';
+import 'package:papa_bear_crm/data/crm/crm_controller.dart';
 
 class BillSeed {
   const BillSeed({this.bookingId, this.name, this.phone, this.serviceId, this.staffId});
@@ -72,6 +72,8 @@ class _BillFormState extends ConsumerState<BillForm> {
             qty: 1,
             price: service.price,
             staffName: staff?.name ?? 'Unassigned',
+            serviceId: service.id,
+            staffId: staff?.id,
           ),
         );
       }
@@ -115,7 +117,7 @@ class _BillFormState extends ConsumerState<BillForm> {
       return;
     }
     setState(() {
-      _lines.add(BillLine(name: service.name, qty: 1, price: service.price, staffName: staff.name));
+      _lines.add(BillLine(name: service.name, qty: 1, price: service.price, staffName: staff.name, serviceId: service.id, staffId: staff.id));
     });
   }
 
@@ -134,8 +136,12 @@ class _BillFormState extends ConsumerState<BillForm> {
     });
   }
 
-  void _save() {
-    final error = ref.read(crmProvider.notifier).createBill(
+  bool _saving = false;
+
+  Future<void> _save() async {
+    if (_saving) return;
+    setState(() => _saving = true);
+    final error = await (ref.read(crmProvider.notifier).createBill(
       name: _name.text,
       phone: _phone.text,
       gender: _gender,
@@ -148,7 +154,9 @@ class _BillFormState extends ConsumerState<BillForm> {
       ),
       bookingId: widget.seed?.bookingId,
       note: _note.text.trim().isEmpty ? null : _note.text.trim(),
-    );
+    ));
+    if (!mounted) return;
+    setState(() => _saving = false);
     if (error != null) {
       showPbToast(context, error);
       return;
@@ -165,7 +173,7 @@ class _BillFormState extends ConsumerState<BillForm> {
       footer: ModalFooter(
         children: [
           PbButton(label: 'Close', primary: false, onPressed: () => Navigator.of(context).pop()),
-          PbButton(label: 'Save bill  ${inr(_total)}', onPressed: _save),
+          PbButton(label: _saving ? 'Saving…' : 'Save bill  ${inr(_total)}', onPressed: _saving ? null : _save),
         ],
       ),
       children: [

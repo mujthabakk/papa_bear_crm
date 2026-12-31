@@ -6,7 +6,7 @@ import 'package:papa_bear_crm/core/theme/pb_colors.dart';
 import 'package:papa_bear_crm/core/theme/pb_theme.dart';
 import 'package:papa_bear_crm/core/widgets/pb_controls.dart';
 import 'package:papa_bear_crm/core/widgets/pb_toast.dart';
-import 'package:papa_bear_crm/data/mock/crm_controller.dart';
+import 'package:papa_bear_crm/data/crm/crm_controller.dart';
 import 'package:papa_bear_crm/core/navigation/role_path.dart';
 
 class DayClosePage extends ConsumerStatefulWidget {
@@ -76,8 +76,9 @@ class _DayClosePageState extends ConsumerState<DayClosePage> {
                     expand: true,
                     onPressed: state.dayClosed
                         ? null
-                        : () {
-                            final error = ref.read(crmProvider.notifier).closeDay(double.tryParse(_counted.text) ?? -1);
+                        : () async {
+                            final error = await (ref.read(crmProvider.notifier).closeDay(double.tryParse(_counted.text) ?? -1));
+                            if (!context.mounted) return;
                             showPbToast(context, error ?? 'Day closed. Summary is ready for the owner.');
                           },
                   ),
@@ -87,10 +88,7 @@ class _DayClosePageState extends ConsumerState<DayClosePage> {
                       label: 'Unlock day',
                       primary: false,
                       expand: true,
-                      onPressed: () {
-                        ref.read(crmProvider.notifier).unlockDay();
-                        showPbToast(context, 'Day unlocked');
-                      },
+                      onPressed: () => pbRun(context, ref.read(crmProvider.notifier).unlockDay(), done: 'Day unlocked'),
                     ),
                   ],
                 ],

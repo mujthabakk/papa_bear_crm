@@ -5,7 +5,8 @@ import 'package:papa_bear_crm/core/theme/pb_colors.dart';
 import 'package:papa_bear_crm/core/theme/pb_theme.dart';
 import 'package:papa_bear_crm/core/widgets/pb_controls.dart';
 import 'package:papa_bear_crm/core/widgets/pb_toast.dart';
-import 'package:papa_bear_crm/data/mock/crm_controller.dart';
+import 'package:papa_bear_crm/data/api/api_client.dart';
+import 'package:papa_bear_crm/data/crm/crm_controller.dart';
 import 'package:papa_bear_crm/features/owner/reports/report_catalog.dart';
 import 'package:papa_bear_crm/core/navigation/role_path.dart';
 
@@ -20,7 +21,7 @@ class ReportViewPage extends ConsumerWidget {
     final matches = reportCatalog.where((report) => report.id == id);
     if (matches.isEmpty) return const Center(child: Text('Unknown report'));
     final report = matches.first;
-    final rows = reportRows(id, state);
+    final rows = ref.watch(reportProvider(id));
     final path = GoRouterState.of(context).uri.path;
     final back = path.contains('/today/')
         ? '/today'
@@ -50,16 +51,19 @@ class ReportViewPage extends ConsumerWidget {
         PbButton(label: 'PDF', onPressed: () => showPbToast(context, 'PDF download is wired in the next stage. The rows below are the export.')),
       ],
       children: [
-        Wrap(
-          spacing: 8,
-          children: const [
-            PbPill(label: 'Today', background: PbColors.ink, foreground: PbColors.cream),
-            PbPill(label: 'This month', background: PbColors.cream, foreground: PbColors.inkSoft),
-            PbPill(label: 'Custom dates', background: PbColors.cream, foreground: PbColors.inkSoft),
-          ],
-        ),
         const SizedBox(height: 12),
-        for (final row in rows)
+        if (rows.isLoading && !rows.hasValue)
+          const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator()))
+        else if (rows.hasError && !rows.hasValue)
+          PbCard(
+            child: Row(
+              children: [
+                Expanded(child: Text(rows.error is ApiException ? (rows.error as ApiException).display : 'Could not load this report.', style: PbText.body(14))),
+                PbButton(label: 'Try again', primary: false, onPressed: () => ref.invalidate(reportProvider(id))),
+              ],
+            ),
+          ),
+        for (final row in rows.value ?? const <ReportRow>[])
           Padding(
             padding: const EdgeInsets.only(bottom: 8),
             child: PbCard(

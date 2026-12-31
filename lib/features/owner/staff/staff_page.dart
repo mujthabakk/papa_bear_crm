@@ -7,7 +7,7 @@ import 'package:papa_bear_crm/core/theme/pb_theme.dart';
 import 'package:papa_bear_crm/core/widgets/pb_controls.dart';
 import 'package:papa_bear_crm/core/widgets/pb_modal.dart';
 import 'package:papa_bear_crm/core/widgets/pb_toast.dart';
-import 'package:papa_bear_crm/data/mock/crm_controller.dart';
+import 'package:papa_bear_crm/data/crm/crm_controller.dart';
 import 'package:papa_bear_crm/core/navigation/role_path.dart';
 
 class StaffPage extends ConsumerStatefulWidget {
@@ -113,15 +113,16 @@ class _StaffPageState extends ConsumerState<StaffPage> {
                   children: [
                     PbButton(
                       label: 'Save staff',
-                      onPressed: () {
-                        final error = ref.read(crmProvider.notifier).addStaff(
+                      onPressed: () async {
+                        final error = await (ref.read(crmProvider.notifier).addStaff(
                           name: name.text,
                           phone: phone.text,
                           roleTitle: role.text,
                           salary: double.tryParse(salary.text) ?? 0,
                           upi: upi.text,
                           skills: skills.toList(),
-                        );
+                        ));
+                        if (!context.mounted) return;
                         if (error != null) {
                           showPbToast(context, error);
                           return;

@@ -1,8 +1,8 @@
-/// Shop clock is pinned to 11:00 on the real calendar day so the online-booking
-/// clash in the V1 plan (Rahul booked at 11:15) is always visible.
+/// Shop clock: the time now in India (+05:30), whatever zone the device is in.
+/// Server times are converted to the same clock (see `shopTime` in api_client).
 DateTime shopNow() {
-  final now = DateTime.now();
-  return DateTime(now.year, now.month, now.day, 11);
+  final india = DateTime.now().toUtc().add(const Duration(hours: 5, minutes: 30));
+  return DateTime(india.year, india.month, india.day, india.hour, india.minute, india.second);
 }
 
 bool sameDay(DateTime a, DateTime b) =>

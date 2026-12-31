@@ -1,6 +1,7 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:papa_bear_crm/core/format/pb_format.dart';
-import 'package:papa_bear_crm/data/mock/crm_state.dart';
-import 'package:papa_bear_crm/data/models/models.dart';
+import 'package:papa_bear_crm/data/api/api_client.dart';
+import 'package:papa_bear_crm/data/crm/crm_controller.dart';
 
 class ReportDef {
   const ReportDef({required this.id, required this.group, required this.title, required this.blurb});
@@ -18,19 +19,6 @@ class ReportRow {
   final String value;
   final String meta;
   final String? href;
-}
-
-String? _staffHref(CrmState state, String? name) {
-  if (name == null || name.isEmpty) return null;
-  final matches = state.staff.where((member) => member.name == name);
-  if (matches.isEmpty) return null;
-  return '/staff/${matches.first.id}';
-}
-
-String? _productHref(CrmState state, String name) {
-  final matches = state.products.where((product) => product.name == name);
-  if (matches.isEmpty) return null;
-  return '/stock/${matches.first.id}';
 }
 
 const reportCatalog = <ReportDef>[
@@ -73,183 +61,51 @@ const reportCatalog = <ReportDef>[
   ReportDef(id: 'activity', group: 'Control', title: 'Activity log', blurb: 'Who created or changed shop records.'),
 ];
 
-List<ReportRow> reportRows(String id, CrmState state) {
-  final monthSlips = state.salaries.where((slip) => sameMonth(slip.month, shopNow())).toList();
-  switch (id) {
-    case 'daily-sales':
-      return [
-        ReportRow('Bills', '${state.todayBills.length}'),
-        ReportRow('Sales', inr(state.todaySales)),
-        ReportRow('Discount', inr(state.todayBills.fold(0.0, (s, b) => s + b.discount))),
-        ReportRow('Cash / UPI / Card', '${inr(state.cashFromBillsToday)} / ${inr(state.upiToday)} / ${inr(state.cardToday)}'),
-      ];
-    case 'monthly-sales':
-      final byDay = <int, double>{};
-      for (final bill in state.monthBills) {
-        byDay[bill.at.day] = (byDay[bill.at.day] ?? 0) + bill.total;
-      }
-      final days = byDay.keys.toList()..sort();
-      return [for (final day in days) ReportRow('$day ${monthLabel(shopNow())}', inr(byDay[day]!)), ReportRow('Month total', inr(state.monthSales))];
-    case 'service-sales':
-      final map = <String, double>{};
-      final count = <String, int>{};
-      for (final bill in state.monthBills) {
-        for (final line in bill.lines.where((line) => !line.isProduct)) {
-          map[line.name] = (map[line.name] ?? 0) + line.amount;
-          count[line.name] = (count[line.name] ?? 0) + line.qty;
-        }
-      }
-      return [for (final name in map.keys) ReportRow(name, inr(map[name]!), '${count[name]} times')];
-    case 'product-sales':
-      final map = <String, int>{};
-      for (final bill in state.monthBills) {
-        for (final line in bill.lines.where((line) => line.isProduct)) {
-          map[line.name] = (map[line.name] ?? 0) + line.qty;
-        }
-      }
-      if (map.isEmpty) return [const ReportRow('No product sales this month', '—')];
-      return [for (final name in map.keys) ReportRow(name, '${map[name]} sold', '', _productHref(state, name))];
-    case 'staff-sales':
-      final map = <String, double>{};
-      for (final bill in state.monthBills) {
-        for (final line in bill.lines.where((line) => !line.isProduct)) {
-          map[line.staffName] = (map[line.staffName] ?? 0) + line.amount;
-        }
-      }
-      return [for (final name in map.keys) ReportRow(name, inr(map[name]!), '', _staffHref(state, name))];
-    case 'payment-mode':
-      return [
-        ReportRow('Cash', inr(state.todayBills.fold(0.0, (s, b) => s + b.tender.cash))),
-        ReportRow('UPI', inr(state.upiToday)),
-        ReportRow('Card', inr(state.cardToday)),
-      ];
-    case 'discounts':
-      final rows = state.monthBills.where((bill) => bill.discount > 0).toList();
-      if (rows.isEmpty) return [const ReportRow('No discounts this month', '—')];
-      return [for (final bill in rows) ReportRow(bill.number, inr(bill.discount), bill.customerName, '/bills/${bill.id}')];
-    case 'pending-dues':
-      final rows = state.liveBills.where((bill) => bill.balance > 1).toList();
-      if (rows.isEmpty) return [const ReportRow('No pending dues', '₹0')];
-      return [for (final bill in rows) ReportRow(bill.customerName, inr(bill.balance), bill.number, '/bills/${bill.id}')];
-    case 'today-bookings':
-      return [for (final booking in state.todayBookings) ReportRow(booking.customerName, booking.status.label, '${clock(booking.start)} · ${booking.serviceName}', '/bookings/${booking.id}')];
-    case 'online-vs-walkin':
-      final online = state.monthBills.where((b) => b.source == BookingSource.online);
-      final walk = state.monthBills.where((b) => b.source == BookingSource.walkIn);
-      return [
-        ReportRow('Online bills', '${online.length}', inr(online.fold(0.0, (s, b) => s + b.total))),
-        ReportRow('Walk-in bills', '${walk.length}', inr(walk.fold(0.0, (s, b) => s + b.total))),
-      ];
-    case 'noshow':
-      final rows = state.bookings.where((b) => b.status == BookingStatus.noShow || b.status == BookingStatus.cancelled).toList();
-      if (rows.isEmpty) return [const ReportRow('No no-shows recorded', '—')];
-      return [for (final booking in rows) ReportRow(booking.customerName, booking.status.label, booking.serviceName, '/bookings/${booking.id}')];
-    case 'clash':
-      if (state.overrides.isEmpty) return [const ReportRow('No overrides yet', 'Online bookings stayed first')];
-      return [for (final item in state.overrides) ReportRow(item.staffName, item.serviceName, item.reason)];
-    case 'utilisation':
-      return [
-        for (final member in state.activeStaff)
-          ReportRow(
-            member.name,
-            '${state.todayBookings.where((b) => b.staffId == member.id).fold<int>(0, (s, b) => s + b.minutes)} min',
-            'Shift ${(member.endHour - member.startHour) * 60} min',
-            '/staff/${member.id}',
-          ),
-      ];
-    case 'cashbook':
-      return [
-        for (final entry in state.cashEntries.take(20))
-          ReportRow(entry.reason, '${entry.kind == CashKind.cashIn ? '+' : '−'}${inr(entry.amount)}', '${entry.category} · ${entry.actor}'),
-      ];
-    case 'day-close':
-      return [
-        ReportRow('Expected', inr(state.expectedCash)),
-        ReportRow('Counted', state.countedCash == null ? 'Not counted' : inr(state.countedCash!)),
-        ReportRow('Difference', state.cashDifference == null ? '—' : inr(state.cashDifference!)),
-      ];
-    case 'cash-diff':
-      final closes = [
-        if (state.cashDifference != null) ReportRow(fullDate(shopNow()), inr(state.cashDifference!), 'Counted ${inr(state.countedCash!)}'),
-        for (final close in state.desk.pastCloses)
-          ReportRow(fullDate(close.at), inr(close.difference), 'Counted ${inr(close.counted)} · expected ${inr(close.expected)}'),
-      ];
-      if (closes.isEmpty) return [const ReportRow('No counted day yet', 'Close the day to record a difference')];
-      return closes;
-    case 'expenses':
-      final map = <String, double>{};
-      for (final entry in state.cashEntries.where((e) => e.kind == CashKind.cashOut)) {
-        map[entry.category] = (map[entry.category] ?? 0) + entry.amount;
-      }
-      return [for (final key in map.keys) ReportRow(key, inr(map[key]!))];
-    case 'profit':
-      return [
-        ReportRow('Sales', inr(state.monthSales), '', '/profit/sales'),
-        ReportRow('Expenses', inr(state.monthExpenses), '', '/profit/expenses'),
-        ReportRow('Stock purchases', inr(state.monthStockPurchases), '', '/profit/stock'),
-        ReportRow('Salaries paid', inr(state.monthSalariesPaid), '', '/profit/salaries'),
-        ReportRow('Simple profit', inr(state.monthProfit), '', '/profit/result'),
-      ];
-    case 'current-stock':
-      return [for (final product in state.products) ReportRow(product.name, '${product.qty.toStringAsFixed(0)} ${product.unit}', inr(product.stockValue), '/stock/${product.id}')];
-    case 'stock-in':
-      final rows = state.stockMoves.where((m) => m.reason == StockReason.purchase).toList();
-      return [
-        for (final move in rows)
-          ReportRow(
-            state.products.where((p) => p.id == move.productId).map((p) => p.name).join(),
-            '+${move.qty.toStringAsFixed(0)}',
-            move.supplier ?? '',
-            '/stock/${move.productId}',
-          ),
-      ];
-    case 'stock-out':
-      final rows = state.stockMoves.where((m) => m.qty < 0).toList();
-      return [for (final move in rows) ReportRow(move.reason.label, move.qty.toStringAsFixed(0), move.note)];
-    case 'damaged':
-      final rows = state.stockMoves.where((m) => m.reason == StockReason.damaged || m.reason == StockReason.expired).toList();
-      if (rows.isEmpty) return [const ReportRow('Nothing written off', '—')];
-      return [for (final move in rows) ReportRow(move.note, move.qty.toStringAsFixed(0), move.reason.label)];
-    case 'low-stock':
-      if (state.lowStock.isEmpty) return [const ReportRow('All products are above minimum', '—')];
-      return [for (final product in state.lowStock) ReportRow(product.name, product.qty.toStringAsFixed(0), 'Order up to ${product.minimum.toStringAsFixed(0)}', '/stock/${product.id}')];
-    case 'stock-ledger':
-      return [for (final move in state.stockMoves.take(16)) ReportRow(move.note, move.qty.toStringAsFixed(0), dayLabel(move.at))];
-    case 'suppliers':
-      final map = <String, int>{};
-      for (final move in state.stockMoves.where((m) => m.supplier != null && m.supplier!.isNotEmpty)) {
-        map[move.supplier!] = (map[move.supplier!] ?? 0) + 1;
-      }
-      return [for (final name in map.keys) ReportRow(name, '${map[name]} entries')];
-    case 'daily-attendance':
-      return [for (final member in state.activeStaff) ReportRow(member.name, member.today.label, member.late ? 'Late' : member.checkIn == null ? '' : clock(member.checkIn!), '/staff/${member.id}')];
-    case 'monthly-attendance':
-      return [for (final slip in monthSlips) ReportRow(state.staffById(slip.staffId)?.name ?? '', '${slip.present} present', '${slip.halfDays} half · ${slip.paidLeave} paid leave', _staffHref(state, state.staffById(slip.staffId)?.name))];
-    case 'late-ot':
-      return [for (final slip in monthSlips) ReportRow(state.staffById(slip.staffId)?.name ?? '', '${slip.lateDays} late', '${slip.overtimeHours.toStringAsFixed(0)} hrs OT', _staffHref(state, state.staffById(slip.staffId)?.name))];
-    case 'leave-report':
-      return [for (final leave in state.leaves) ReportRow(state.staffById(leave.staffId)?.name ?? '', leave.status.label, leave.type.label, '/leave/${leave.id}')];
-    case 'salary-register':
-      return [for (final slip in monthSlips) ReportRow(state.staffById(slip.staffId)?.name ?? '', inr(slip.net), slip.status.label, '/salary/${slip.id}')];
-    case 'advances':
-      return [for (final member in state.staff.where((s) => s.advanceBalance > 0)) ReportRow(member.name, inr(member.advanceBalance), 'Still to recover', '/staff/${member.id}')];
-    case 'commission':
-      return [for (final slip in monthSlips) ReportRow(state.staffById(slip.staffId)?.name ?? '', inr(slip.commission), state.shop.commissionEnabled ? '${state.shop.commissionPercent.toStringAsFixed(0)}% rule' : 'Off', '/salary/${slip.id}')];
-    case 'payslips':
-      return [for (final slip in state.salaries) ReportRow(state.staffById(slip.staffId)?.name ?? '', monthLabel(slip.month), inr(slip.net), '/salary/${slip.id}')];
-    case 'customers':
-      return [for (final customer in state.customers.take(20)) ReportRow(customer.name, customer.phone, '${customer.visits} visits · ${inr(customer.spend)}', '/customers/${customer.id}')];
-    case 'new-repeat':
-      final fresh = state.customers.where((c) => c.firstVisit != null && sameMonth(c.firstVisit!, shopNow())).length;
-      return [
-        ReportRow('New this month', '$fresh'),
-        ReportRow('Returning', '${state.customers.length - fresh}'),
-      ];
-    case 'visits':
-      return [for (final bill in state.liveBills.take(12)) ReportRow(bill.customerName, inr(bill.total), bill.lines.map((l) => l.name).join(', '), '/bills/${bill.id}')];
-    case 'activity':
-      return [for (final entry in state.activity.take(20)) ReportRow(entry.actor, entry.action, clock(entry.at))];
-    default:
-      return [const ReportRow('Nothing to show', '—')];
+
+/// Rows of one report from `GET /reports/{key}` for the active branch.
+final reportProvider = FutureProvider.autoDispose.family<List<ReportRow>, String>((ref, key) async {
+  final api = ref.read(apiClientProvider);
+  final branch = ref.watch(crmProvider.select((state) => state.activeBranchId));
+  final data = await api.get('/reports/$key', {'branch_id': apiId(branch)}) as Map<String, dynamic>;
+  final rows = [
+    for (final row in (data['rows'] as List? ?? const []).whereType<Map<String, dynamic>>()) reportRowOf(row),
+  ];
+  final total = data['total'];
+  if (total is Map<String, dynamic> && total['label'] != null) {
+    rows.add(ReportRow('${total['label']}', _valueText(total)));
   }
+  if (rows.isEmpty) rows.add(const ReportRow('Nothing to show for this period', '—'));
+  return rows;
+});
+
+ReportRow reportRowOf(Map<String, dynamic> row) {
+  final meta = '${row['meta'] ?? ''}';
+  return ReportRow('${row['title'] ?? ''}', _valueText(row), meta, _href(row['link'], meta));
+}
+
+String _valueText(Map<String, dynamic> row) {
+  final text = row['value_text'];
+  if (text != null && '$text'.isNotEmpty) return '$text';
+  final value = row['value'];
+  return value is num ? inr(value) : '${value ?? '—'}';
+}
+
+/// Maps the API link to the inner screen the app opens.
+String? _href(Object? link, String meta) {
+  if (link is! Map) return null;
+  final id = link['id'];
+  final base = switch ('${link['type']}') {
+    'staff' => '/staff',
+    'stock' => '/stock',
+    'bill' => '/bills',
+    'booking' => '/bookings',
+    'leave' => '/leave',
+    'salary' => '/salary',
+    'customer' => '/customers',
+    'profit' => '/profit',
+    _ => null,
+  };
+  if (base == null) return null;
+  if (base == '/profit') return const {'sales', 'expenses', 'stock', 'salaries', 'result'}.contains(meta) ? '/profit/$meta' : '/profit';
+  return id == null ? null : '$base/$id';
 }

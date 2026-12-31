@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:papa_bear_crm/core/widgets/pb_controls.dart';
 import 'package:papa_bear_crm/core/widgets/pb_modal.dart';
 import 'package:papa_bear_crm/core/widgets/pb_toast.dart';
-import 'package:papa_bear_crm/data/mock/crm_controller.dart';
+import 'package:papa_bear_crm/data/crm/crm_controller.dart';
 
 void showShopForm(BuildContext context, WidgetRef ref) {
   final shop = ref.read(crmProvider).shop;
@@ -19,10 +19,11 @@ void showShopForm(BuildContext context, WidgetRef ref) {
         children: [
           PbButton(
             label: 'Save shop',
-            onPressed: () {
-              ref.read(crmProvider.notifier).updateShop(name: name.text, address: address.text, phone: phone.text);
-              Navigator.pop(context);
-            },
+            onPressed: () => pbRun(
+              context,
+              ref.read(crmProvider.notifier).updateShop(name: name.text, address: address.text, phone: phone.text),
+              pop: true,
+            ),
           ),
         ],
       ),
@@ -51,12 +52,13 @@ void showServiceForm(BuildContext context, WidgetRef ref, String id) {
         children: [
           PbButton(
             label: 'Update service',
-            onPressed: () {
-              final error = ref.read(crmProvider.notifier).updateService(
+            onPressed: () async {
+              final error = await (ref.read(crmProvider.notifier).updateService(
                 service.id,
                 price: double.tryParse(price.text) ?? 0,
                 minutes: int.tryParse(minutes.text) ?? 0,
-              );
+              ));
+              if (!context.mounted) return;
               if (error != null) {
                 showPbToast(context, error);
                 return;
@@ -88,12 +90,13 @@ void showNewServiceForm(BuildContext context, WidgetRef ref) {
         children: [
           PbButton(
             label: 'Add service',
-            onPressed: () {
-              final error = ref.read(crmProvider.notifier).addService(
+            onPressed: () async {
+              final error = await (ref.read(crmProvider.notifier).addService(
                 name: name.text,
                 price: double.tryParse(price.text) ?? 0,
                 minutes: int.tryParse(minutes.text) ?? 0,
-              );
+              ));
+              if (!context.mounted) return;
               if (error != null) {
                 showPbToast(context, error);
                 return;
@@ -126,10 +129,11 @@ void showDiscountForm(BuildContext context, WidgetRef ref) {
         children: [
           PbButton(
             label: 'Save limit',
-            onPressed: () {
-              ref.read(crmProvider.notifier).setDiscountLimit(double.tryParse(value.text) ?? current);
-              Navigator.pop(context);
-            },
+            onPressed: () => pbRun(
+              context,
+              ref.read(crmProvider.notifier).setDiscountLimit(double.tryParse(value.text) ?? current),
+              pop: true,
+            ),
           ),
         ],
       ),
@@ -151,10 +155,7 @@ void showCategoryForm(BuildContext context, WidgetRef ref) {
         children: [
           PbButton(
             label: 'Add',
-            onPressed: () {
-              ref.read(crmProvider.notifier).addCategory(name.text);
-              Navigator.pop(context);
-            },
+            onPressed: () => pbRun(context, ref.read(crmProvider.notifier).addCategory(name.text), pop: true),
           ),
         ],
       ),
@@ -176,20 +177,21 @@ void showPasswordForm(BuildContext context, WidgetRef ref, {required bool owner}
         children: [
           PbButton(
             label: 'Update password',
-            onPressed: () {
-              final error = ref.read(crmProvider.notifier).setPassword(owner: owner, password: password.text);
+            onPressed: () async {
+              final error = await (ref.read(crmProvider.notifier).setPassword(owner: owner, password: password.text));
+              if (!context.mounted) return;
               if (error != null) {
                 showPbToast(context, error);
                 return;
               }
-              showPbToast(context, 'Password updated for the next sign-in.');
+              showPbToast(context, 'Password updated. Open sessions of that login were ended.');
               Navigator.pop(context);
             },
           ),
         ],
       ),
       children: [
-        PbField(label: 'New password', controller: password),
+        PbField(label: 'New password', controller: password, hint: 'At least 6 characters', obscure: true),
       ],
     ),
   );

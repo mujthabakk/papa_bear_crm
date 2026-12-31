@@ -6,8 +6,8 @@ import 'package:papa_bear_crm/core/theme/pb_theme.dart';
 import 'package:papa_bear_crm/core/widgets/pb_controls.dart';
 import 'package:papa_bear_crm/core/widgets/pb_modal.dart';
 import 'package:papa_bear_crm/core/widgets/pb_toast.dart';
-import 'package:papa_bear_crm/data/mock/crm_controller.dart';
-import 'package:papa_bear_crm/data/mock/crm_state.dart';
+import 'package:papa_bear_crm/data/crm/crm_controller.dart';
+import 'package:papa_bear_crm/data/crm/crm_state.dart';
 import 'package:papa_bear_crm/features/receptionist/billing/bill_modal.dart';
 
 void showAvailabilityModal(BuildContext context) {
@@ -43,29 +43,42 @@ class _AvailabilityFormState extends ConsumerState<AvailabilityForm> {
     super.dispose();
   }
 
-  void _check() {
+  bool _busy = false;
+
+  Future<void> _check() async {
     if (_serviceId == null) {
       showPbToast(context, 'Choose a service.');
       return;
     }
+    setState(() => _busy = true);
+    final answer = await ref.read(crmProvider.notifier).checkAvailability(serviceId: _serviceId!, staffId: _staffId);
+    if (!mounted) return;
     setState(() {
-      _result = ref.read(crmProvider).checkAvailability(serviceId: _serviceId!, staffId: _staffId);
+      _busy = false;
+      _result = answer.result;
     });
+    if (answer.error != null) showPbToast(context, answer.error!);
   }
 
-  void _start(String staffId) {
+  Future<void> _start(String staffId) async {
     final navigator = Navigator.of(context);
-    final id = ref.read(crmProvider.notifier).addArrivedWalkIn(
+    final booked = await ref.read(crmProvider.notifier).addArrivedWalkIn(
       serviceId: _serviceId!,
       staffId: staffId,
       name: _name.text.trim().isEmpty ? 'Walk-in' : _name.text.trim(),
       phone: _phone.text,
     );
+    if (!mounted) return;
+    if (booked.error != null) {
+      showPbToast(context, booked.error!);
+      await _check(); // the stylist is no longer free: show the new answer
+      return;
+    }
     navigator.pop();
     showBillModal(
       navigator.context,
       seed: BillSeed(
-        bookingId: id,
+        bookingId: booked.bookingId,
         serviceId: _serviceId,
         staffId: staffId,
         name: _name.text.trim().isEmpty ? null : _name.text.trim(),
@@ -74,13 +87,14 @@ class _AvailabilityFormState extends ConsumerState<AvailabilityForm> {
     );
   }
 
-  void _wait() {
-    final error = ref.read(crmProvider.notifier).addWaiting(
+  Future<void> _wait() async {
+    final error = await (ref.read(crmProvider.notifier).addWaiting(
       name: _name.text,
       phone: _phone.text,
       serviceId: _serviceId!,
       expected: _result?.options.isNotEmpty == true ? _result!.options.first.label : 'When someone is free',
-    );
+    ));
+    if (!context.mounted) return;
     if (error != null) {
       showPbToast(context, error);
       return;
@@ -89,23 +103,24 @@ class _AvailabilityFormState extends ConsumerState<AvailabilityForm> {
     Navigator.of(context).pop();
   }
 
-  void _override(String staffId) {
-    final id = ref.read(crmProvider.notifier).overrideClash(
+  Future<void> _override(String staffId) async {
+    final booked = await ref.read(crmProvider.notifier).overrideClash(
       serviceId: _serviceId!,
       staffId: staffId,
       reason: _reason.text,
       name: _name.text.trim().isEmpty ? 'Walk-in' : _name.text.trim(),
       phone: _phone.text,
     );
-    if (id == null) {
-      showPbToast(context, 'Add a reason. Only the owner can override a clash.');
+    if (!mounted) return;
+    if (booked.error != null) {
+      showPbToast(context, booked.error!);
       return;
     }
     final navigator = Navigator.of(context);
     navigator.pop();
     showBillModal(
       navigator.context,
-      seed: BillSeed(bookingId: id, serviceId: _serviceId, staffId: staffId, name: _name.text, phone: _phone.text),
+      seed: BillSeed(bookingId: booked.bookingId, serviceId: _serviceId, staffId: staffId, name: _name.text, phone: _phone.text),
     );
   }
 
@@ -116,7 +131,7 @@ class _AvailabilityFormState extends ConsumerState<AvailabilityForm> {
     return FormBody(
       footer: ModalFooter(
         children: [
-          PbButton(label: 'Check availability', onPressed: _check),
+          PbButton(label: _busy ? 'Checking…' : 'Check availability', onPressed: _busy ? null : _check),
         ],
       ),
       children: [

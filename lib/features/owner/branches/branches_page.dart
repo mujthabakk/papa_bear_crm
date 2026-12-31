@@ -6,7 +6,7 @@ import 'package:papa_bear_crm/core/theme/pb_theme.dart';
 import 'package:papa_bear_crm/core/widgets/pb_controls.dart';
 import 'package:papa_bear_crm/core/widgets/pb_modal.dart';
 import 'package:papa_bear_crm/core/widgets/pb_toast.dart';
-import 'package:papa_bear_crm/data/mock/crm_controller.dart';
+import 'package:papa_bear_crm/data/crm/crm_controller.dart';
 
 void showBranchSwitcher(BuildContext context) {
   showPbModal<void>(
@@ -77,8 +77,9 @@ class BranchesPage extends ConsumerWidget {
                       PbButton(
                         label: branch.open ? 'Pause' : 'Open',
                         primary: false,
-                        onPressed: () {
-                          final error = ref.read(crmProvider.notifier).setBranchOpen(branch.id, !branch.open);
+                        onPressed: () async {
+                          final error = await (ref.read(crmProvider.notifier).setBranchOpen(branch.id, !branch.open));
+                          if (!context.mounted) return;
                           if (context.mounted && error != null) showPbToast(context, error);
                         },
                       ),
@@ -92,8 +93,9 @@ class BranchesPage extends ConsumerWidget {
     );
   }
 
-  void _switch(BuildContext context, WidgetRef ref, String id) {
-    final error = ref.read(crmProvider.notifier).switchBranch(id);
+  Future<void> _switch(BuildContext context, WidgetRef ref, String id) async {
+    final error = await (ref.read(crmProvider.notifier).switchBranch(id));
+    if (!context.mounted) return;
     showPbToast(context, error ?? 'Counter moved to this branch');
   }
 
@@ -102,6 +104,7 @@ class BranchesPage extends ConsumerWidget {
     final address = TextEditingController(text: branch?.address ?? '');
     final phone = TextEditingController(text: branch?.phone ?? '');
     final manager = TextEditingController(text: branch?.manager ?? '');
+    final opening = TextEditingController(text: branch == null ? '' : branch.openingCash.toStringAsFixed(0));
     showPbModal<void>(
       context: context,
       kicker: branch == null ? 'New counter' : 'Branch',
@@ -113,13 +116,14 @@ class BranchesPage extends ConsumerWidget {
             PbButton(label: 'Cancel', primary: false, onPressed: () => Navigator.of(context).pop()),
             PbButton(
               label: branch == null ? 'Add' : 'Save',
-              onPressed: () {
-                final error = branch == null
+              onPressed: () async {
+                final error = await (branch == null
                     ? ref.read(crmProvider.notifier).addBranch(
                         name: name.text,
                         address: address.text,
                         phone: phone.text,
                         manager: manager.text,
+                        openingCash: double.tryParse(opening.text) ?? 0,
                       )
                     : ref.read(crmProvider.notifier).updateBranch(
                         id: branch.id,
@@ -127,7 +131,9 @@ class BranchesPage extends ConsumerWidget {
                         address: address.text,
                         phone: phone.text,
                         manager: manager.text,
-                      );
+                        openingCash: double.tryParse(opening.text),
+                      ));
+                if (!context.mounted) return;
                 if (error != null) {
                   showPbToast(context, error);
                   return;
@@ -145,6 +151,8 @@ class BranchesPage extends ConsumerWidget {
           PbField(label: 'Phone', controller: phone, keyboard: TextInputType.phone),
           const SizedBox(height: 12),
           PbField(label: 'Manager', controller: manager),
+          const SizedBox(height: 12),
+          PbField(label: 'Opening cash in the drawer', controller: opening, number: true, hint: '0'),
         ],
       ),
     );
@@ -167,8 +175,9 @@ class _BranchSwitchList extends ConsumerWidget {
             child: PbCard(
               onTap: branch.id == state.activeBranchId
                   ? null
-                  : () {
-                      final error = ref.read(crmProvider.notifier).switchBranch(branch.id);
+                  : () async {
+                      final error = await (ref.read(crmProvider.notifier).switchBranch(branch.id));
+                      if (!context.mounted) return;
                       if (error != null) {
                         showPbToast(context, error);
                         return;

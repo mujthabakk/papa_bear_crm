@@ -47,3 +47,18 @@ void showPbToast(BuildContext context, String message) {
     if (entry.mounted) entry.remove();
   });
 }
+
+/// Runs a save that answers `null` (worked) or a message (refused).
+/// Shows the message, or [done], and closes the open modal when [pop] is set.
+/// Returns true when the save worked.
+Future<bool> pbRun(BuildContext context, Future<String?> action, {String? done, bool pop = false}) async {
+  final error = await action;
+  if (!context.mounted) return error == null;
+  if (error != null) {
+    showPbToast(context, error);
+    return false;
+  }
+  if (done != null) showPbToast(context, done);
+  if (pop) Navigator.of(context).pop();
+  return true;
+}

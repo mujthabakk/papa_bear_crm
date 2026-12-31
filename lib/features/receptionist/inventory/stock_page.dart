@@ -7,7 +7,7 @@ import 'package:papa_bear_crm/core/theme/pb_theme.dart';
 import 'package:papa_bear_crm/core/widgets/pb_controls.dart';
 import 'package:papa_bear_crm/core/widgets/pb_modal.dart';
 import 'package:papa_bear_crm/core/widgets/pb_toast.dart';
-import 'package:papa_bear_crm/data/mock/crm_controller.dart';
+import 'package:papa_bear_crm/data/crm/crm_controller.dart';
 import 'package:papa_bear_crm/core/navigation/role_path.dart';
 
 void showStockInModal(BuildContext context) {
@@ -130,15 +130,16 @@ class _StockInFormState extends ConsumerState<_StockInForm> {
         children: [
           PbButton(
             label: 'Add stock',
-            onPressed: () {
+            onPressed: () async {
               if (_productId == null) return;
-              final error = ref.read(crmProvider.notifier).stockIn(
+              final error = await (ref.read(crmProvider.notifier).stockIn(
                 productId: _productId!,
                 qty: double.tryParse(_qty.text) ?? 0,
                 supplier: _supplier.text,
                 purchasePrice: double.tryParse(_price.text) ?? 0,
                 billNumber: _bill.text,
-              );
+              ));
+              if (!context.mounted) return;
               if (error != null) {
                 showPbToast(context, error);
                 return;
@@ -198,14 +199,15 @@ class _StockOutFormState extends ConsumerState<_StockOutForm> {
         children: [
           PbButton(
             label: 'Record stock out',
-            onPressed: () {
+            onPressed: () async {
               if (_productId == null) return;
-              final error = ref.read(crmProvider.notifier).stockOut(
+              final error = await (ref.read(crmProvider.notifier).stockOut(
                 productId: _productId!,
                 qty: double.tryParse(_qty.text) ?? 0,
                 reason: _reason,
                 note: _note.text,
-              );
+              ));
+              if (!context.mounted) return;
               if (error != null) {
                 showPbToast(context, error);
                 return;

@@ -4,7 +4,7 @@ import 'package:papa_bear_crm/core/format/pb_format.dart';
 import 'package:papa_bear_crm/core/theme/pb_colors.dart';
 import 'package:papa_bear_crm/core/theme/pb_theme.dart';
 import 'package:papa_bear_crm/core/widgets/pb_controls.dart';
-import 'package:papa_bear_crm/data/mock/crm_controller.dart';
+import 'package:papa_bear_crm/data/crm/crm_controller.dart';
 
 class ActivityPage extends ConsumerWidget {
   const ActivityPage({super.key});

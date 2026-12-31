@@ -79,6 +79,8 @@ class PbField extends StatelessWidget {
     this.keyboard,
     this.maxLines = 1,
     this.number = false,
+    this.obscure = false,
+    this.onSubmitted,
   });
 
   final String label;
@@ -87,6 +89,8 @@ class PbField extends StatelessWidget {
   final TextInputType? keyboard;
   final int maxLines;
   final bool number;
+  final bool obscure;
+  final ValueChanged<String>? onSubmitted;
 
   @override
   Widget build(BuildContext context) {
@@ -98,7 +102,9 @@ class PbField extends StatelessWidget {
         TextField(
           controller: controller,
           keyboardType: keyboard,
-          maxLines: maxLines,
+          maxLines: obscure ? 1 : maxLines,
+          obscureText: obscure,
+          onSubmitted: onSubmitted,
           inputFormatters: number ? [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))] : null,
           style: PbText.body(15),
           decoration: InputDecoration(hintText: hint),

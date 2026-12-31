@@ -7,7 +7,9 @@ import 'package:papa_bear_crm/core/theme/pb_colors.dart';
 import 'package:papa_bear_crm/core/theme/pb_theme.dart';
 import 'package:papa_bear_crm/core/widgets/bear_mark.dart';
 import 'package:papa_bear_crm/core/widgets/pb_controls.dart';
-import 'package:papa_bear_crm/data/mock/crm_controller.dart';
+import 'package:papa_bear_crm/core/widgets/pb_toast.dart';
+import 'package:papa_bear_crm/data/api/api_client.dart';
+import 'package:papa_bear_crm/data/crm/crm_controller.dart';
 import 'package:papa_bear_crm/features/owner/branches/branches_page.dart';
 
 class AppShell extends ConsumerWidget {
@@ -35,6 +37,14 @@ class AppShell extends ConsumerWidget {
     final logout = ref.read(crmProvider.notifier).logout;
     void openSwitch() => showBranchSwitcher(context);
     void openAlerts() => context.go(rolePath(context, '/notifications'));
+    Future<void> refresh() async {
+      try {
+        await ref.read(crmProvider.notifier).refresh();
+        if (context.mounted) showPbToast(context, 'Up to date');
+      } on ApiException catch (e) {
+        if (context.mounted) showPbToast(context, e.display);
+      }
+    }
 
     if (wide) {
       return ColoredBox(
@@ -49,6 +59,7 @@ class AppShell extends ConsumerWidget {
               items: items,
               location: location,
               onLogout: logout,
+              onRefresh: refresh,
               onSwitch: openSwitch,
               onAlerts: openAlerts,
             ),
@@ -71,6 +82,7 @@ class AppShell extends ConsumerWidget {
           items: items,
           location: location,
           onLogout: logout,
+          onRefresh: refresh,
           onSwitch: openSwitch,
           onAlerts: openAlerts,
         ),
@@ -84,6 +96,7 @@ class AppShell extends ConsumerWidget {
               onMenu: () => Scaffold.of(barContext).openDrawer(),
               onSwitch: openSwitch,
               onAlerts: openAlerts,
+              onRefresh: refresh,
             ),
           ),
           Expanded(child: child),
@@ -102,6 +115,7 @@ class _Sidebar extends StatelessWidget {
     required this.items,
     required this.location,
     required this.onLogout,
+    required this.onRefresh,
     required this.onSwitch,
     required this.onAlerts,
   });
@@ -113,6 +127,7 @@ class _Sidebar extends StatelessWidget {
   final List<NavDest> items;
   final String location;
   final VoidCallback onLogout;
+  final VoidCallback onRefresh;
   final VoidCallback onSwitch;
   final VoidCallback onAlerts;
 
@@ -186,6 +201,11 @@ class _Sidebar extends StatelessWidget {
                       child: Text(role, style: PbText.body(13, weight: FontWeight.w600, color: PbColors.cream)),
                     ),
                     IconButton(
+                      onPressed: onRefresh,
+                      tooltip: 'Refresh from the server',
+                      icon: const Icon(Icons.refresh_rounded, color: PbColors.honey, size: 20),
+                    ),
+                    IconButton(
                       onPressed: onLogout,
                       tooltip: 'Sign out',
                       icon: const Icon(Icons.logout_rounded, color: PbColors.honey, size: 20),
@@ -208,6 +228,7 @@ class _MobileBar extends StatelessWidget {
     required this.onMenu,
     required this.onSwitch,
     required this.onAlerts,
+    required this.onRefresh,
   });
 
   final String branch;
@@ -215,6 +236,7 @@ class _MobileBar extends StatelessWidget {
   final VoidCallback onMenu;
   final VoidCallback onSwitch;
   final VoidCallback onAlerts;
+  final VoidCallback onRefresh;
 
   @override
   Widget build(BuildContext context) {
@@ -240,6 +262,11 @@ class _MobileBar extends StatelessWidget {
                     ],
                   ),
                 ),
+              ),
+              IconButton(
+                tooltip: 'Refresh from the server',
+                onPressed: onRefresh,
+                icon: const Icon(Icons.refresh_rounded, color: PbColors.cream),
               ),
               _AlertButton(unread: unread, onPressed: onAlerts),
             ],

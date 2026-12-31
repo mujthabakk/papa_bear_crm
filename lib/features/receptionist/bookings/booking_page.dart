@@ -7,7 +7,7 @@ import 'package:papa_bear_crm/core/theme/pb_colors.dart';
 import 'package:papa_bear_crm/core/theme/pb_theme.dart';
 import 'package:papa_bear_crm/core/widgets/pb_controls.dart';
 import 'package:papa_bear_crm/core/widgets/pb_toast.dart';
-import 'package:papa_bear_crm/data/mock/crm_controller.dart';
+import 'package:papa_bear_crm/data/crm/crm_controller.dart';
 import 'package:papa_bear_crm/features/receptionist/billing/bill_modal.dart';
 
 class BookingPage extends ConsumerWidget {
@@ -41,18 +41,20 @@ class BookingPage extends ConsumerWidget {
           PbButton(
             label: 'No-show',
             primary: false,
-            onPressed: () {
-              ref.read(crmProvider.notifier).setBookingStatus(booking.id, BookingStatus.noShow);
-              showPbToast(context, 'Marked no-show. The time is free for a walk-in.');
-            },
+            onPressed: () => pbRun(
+              context,
+              ref.read(crmProvider.notifier).setBookingStatus(booking.id, BookingStatus.noShow),
+              done: 'Marked no-show. The time is free for a walk-in.',
+            ),
           ),
         if (booking.status == BookingStatus.upcoming)
           PbButton(
             label: 'Mark arrived',
-            onPressed: () {
-              ref.read(crmProvider.notifier).setBookingStatus(booking.id, BookingStatus.arrived);
-              showPbToast(context, 'Marked arrived. The slot stays held.');
-            },
+            onPressed: () => pbRun(
+              context,
+              ref.read(crmProvider.notifier).setBookingStatus(booking.id, BookingStatus.arrived),
+              done: 'Marked arrived. The slot stays held.',
+            ),
           ),
         if (booking.status == BookingStatus.arrived)
           PbButton(

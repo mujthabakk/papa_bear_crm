@@ -7,7 +7,7 @@ import 'package:papa_bear_crm/core/theme/pb_theme.dart';
 import 'package:papa_bear_crm/core/widgets/pb_controls.dart';
 import 'package:papa_bear_crm/core/widgets/pb_modal.dart';
 import 'package:papa_bear_crm/core/widgets/pb_toast.dart';
-import 'package:papa_bear_crm/data/mock/crm_controller.dart';
+import 'package:papa_bear_crm/data/crm/crm_controller.dart';
 import 'package:papa_bear_crm/core/navigation/role_path.dart';
 
 class ProductPage extends ConsumerWidget {
@@ -81,8 +81,9 @@ class ProductPage extends ConsumerWidget {
           children: [
             PbButton(
               label: 'Save count',
-              onPressed: () {
-                final error = ref.read(crmProvider.notifier).correctStock(id, double.tryParse(qty.text) ?? -1, note.text);
+              onPressed: () async {
+                final error = await (ref.read(crmProvider.notifier).correctStock(id, double.tryParse(qty.text) ?? -1, note.text));
+                if (!context.mounted) return;
                 if (error != null) {
                   showPbToast(context, error);
                   return;

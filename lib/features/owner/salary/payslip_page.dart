@@ -7,7 +7,7 @@ import 'package:papa_bear_crm/core/theme/pb_theme.dart';
 import 'package:papa_bear_crm/core/widgets/pb_controls.dart';
 import 'package:papa_bear_crm/core/widgets/pb_modal.dart';
 import 'package:papa_bear_crm/core/widgets/pb_toast.dart';
-import 'package:papa_bear_crm/data/mock/crm_controller.dart';
+import 'package:papa_bear_crm/data/crm/crm_controller.dart';
 import 'package:papa_bear_crm/core/navigation/role_path.dart';
 
 class PayslipPage extends ConsumerWidget {
@@ -123,13 +123,14 @@ class PayslipPage extends ConsumerWidget {
               children: [
                 PbButton(
                   label: 'Add to slip',
-                  onPressed: () {
-                    final error = ref.read(crmProvider.notifier).addSalaryAdjustment(
+                  onPressed: () async {
+                    final error = await (ref.read(crmProvider.notifier).addSalaryAdjustment(
                       salaryId: id,
                       bonus: bonus,
                       amount: double.tryParse(amount.text) ?? 0,
                       reason: reason.text,
-                    );
+                    ));
+                    if (!context.mounted) return;
                     if (error != null) {
                       showPbToast(context, error);
                       return;

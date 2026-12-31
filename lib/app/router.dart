@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:papa_bear_crm/core/widgets/app_shell.dart';
-import 'package:papa_bear_crm/data/mock/crm_controller.dart';
+import 'package:papa_bear_crm/data/crm/crm_controller.dart';
 import 'package:papa_bear_crm/features/auth/login_page.dart';
 import 'package:papa_bear_crm/features/owner/activity/activity_page.dart';
 import 'package:papa_bear_crm/features/owner/branches/branches_page.dart';

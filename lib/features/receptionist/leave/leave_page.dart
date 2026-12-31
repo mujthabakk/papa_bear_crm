@@ -8,7 +8,7 @@ import 'package:papa_bear_crm/core/theme/pb_theme.dart';
 import 'package:papa_bear_crm/core/widgets/pb_controls.dart';
 import 'package:papa_bear_crm/core/widgets/pb_modal.dart';
 import 'package:papa_bear_crm/core/widgets/pb_toast.dart';
-import 'package:papa_bear_crm/data/mock/crm_controller.dart';
+import 'package:papa_bear_crm/data/crm/crm_controller.dart';
 
 void showLeaveModal(BuildContext context) {
   showPbModal<void>(
@@ -127,19 +127,20 @@ class _LeaveFormState extends ConsumerState<LeaveForm> {
         children: [
           PbButton(
             label: 'Submit request',
-            onPressed: () {
+            onPressed: () async {
               if (_staffId == null || _from == null || _to == null) {
                 showPbToast(context, 'Choose staff and dates.');
                 return;
               }
-              final error = ref.read(crmProvider.notifier).addLeave(
+              final error = await (ref.read(crmProvider.notifier).addLeave(
                 staffId: _staffId!,
                 type: _type,
                 from: _from!,
                 to: _half ? _from! : _to!,
                 halfDay: _half,
                 reason: _reason.text,
-              );
+              ));
+              if (!context.mounted) return;
               if (error != null) {
                 showPbToast(context, error);
                 return;

@@ -6,8 +6,9 @@ import 'package:papa_bear_crm/core/navigation/role_path.dart';
 import 'package:papa_bear_crm/core/theme/pb_colors.dart';
 import 'package:papa_bear_crm/core/theme/pb_theme.dart';
 import 'package:papa_bear_crm/core/widgets/pb_controls.dart';
+import 'package:papa_bear_crm/core/widgets/pb_toast.dart';
 import 'package:papa_bear_crm/core/widgets/pb_modal.dart';
-import 'package:papa_bear_crm/data/mock/crm_controller.dart';
+import 'package:papa_bear_crm/data/crm/crm_controller.dart';
 
 class LeaveDetailPage extends ConsumerWidget {
   const LeaveDetailPage({super.key, required this.id});
@@ -72,17 +73,19 @@ void showLeaveDecision(BuildContext context, WidgetRef ref, LeaveRequest leave) 
           PbButton(
             label: 'Reject',
             primary: false,
-            onPressed: () {
-              ref.read(crmProvider.notifier).decideLeave(leave.id, LeaveStatus.rejected, note.text);
-              Navigator.pop(context);
-            },
+            onPressed: () => pbRun(
+              context,
+              ref.read(crmProvider.notifier).decideLeave(leave.id, LeaveStatus.rejected, note.text),
+              pop: true,
+            ),
           ),
           PbButton(
             label: 'Approve',
-            onPressed: () {
-              ref.read(crmProvider.notifier).decideLeave(leave.id, LeaveStatus.approved, note.text);
-              Navigator.pop(context);
-            },
+            onPressed: () => pbRun(
+              context,
+              ref.read(crmProvider.notifier).decideLeave(leave.id, LeaveStatus.approved, note.text),
+              pop: true,
+            ),
           ),
         ],
       ),

@@ -42,6 +42,9 @@ class CrmState {
     required this.activeBranchId,
     required this.activity,
     required this.notifications,
+    this.logins = const [],
+    this.serverExpectedCash,
+    this.ownerDash = const {},
   });
 
   final Session? session;
@@ -51,6 +54,15 @@ class CrmState {
   final String activeBranchId;
   final List<ActivityEntry> activity;
   final List<ShopNotification> notifications;
+
+  /// CRM login accounts (owner only), for the Logins page.
+  final List<CrmLogin> logins;
+
+  /// Drawer cash worked out by the server for today (includes dues collected later).
+  final double? serverExpectedCash;
+
+  /// Raw numbers of GET /dashboard/owner for the active branch (owner only).
+  final Map<String, dynamic> ownerDash;
 
   BranchDesk get desk => branches.firstWhere((branch) => branch.id == activeBranchId);
 
@@ -101,7 +113,9 @@ class CrmState {
   double _sumBills(List<Bill> rows) => rows.fold(0, (sum, bill) => sum + bill.total);
 
   double get todaySales => _sumBills(todayBills);
-  double get monthSales => _sumBills(monthBills);
+  double? _dash(String key) => ownerDash[key] is num ? (ownerDash[key] as num).toDouble() : null;
+
+  double get monthSales => _dash('month_sales') ?? _sumBills(monthBills);
 
   double get weekSales => _sumBills(
     liveBills.where((b) => shopNow().difference(b.at).inDays <= 6 && !b.at.isAfter(shopNow().add(const Duration(hours: 12)))).toList(),
@@ -123,7 +137,7 @@ class CrmState {
       .fold(0, (sum, e) => sum + e.amount);
 
   double get expectedCash =>
-      openingCash + cashFromBillsToday + manualInToday - manualOutToday;
+      serverExpectedCash ?? openingCash + cashFromBillsToday + manualInToday - manualOutToday;
 
   double? get cashDifference =>
       countedCash == null ? null : countedCash! - expectedCash;
@@ -147,7 +161,7 @@ class CrmState {
   List<LeaveRequest> get pendingLeaves =>
       leaves.where((l) => l.status == LeaveStatus.pending).toList();
 
-  double get monthExpenses => cashEntries
+  double get monthExpenses => _dash('month_expenses') ?? cashEntries
       .where((e) => e.kind == CashKind.cashOut && sameMonth(e.at, shopNow()) && e.category != 'Salary' && e.category != 'Staff advance')
       .fold(0, (sum, e) => sum + e.amount);
 
@@ -163,7 +177,7 @@ class CrmState {
       .where((s) => sameMonth(s.month, shopNow()) && s.status == SalaryStatus.paid)
       .fold(0, (sum, s) => sum + s.net);
 
-  double get monthProfit => monthSales - monthExpenses - monthStockPurchases - monthSalariesPaid;
+  double get monthProfit => _dash('month_profit') ?? monthSales - monthExpenses - monthStockPurchases - monthSalariesPaid;
 
   StaffMember? staffById(String id) {
     for (final member in staff) {
@@ -198,13 +212,7 @@ class CrmState {
     final edited = attendanceEdits[attendanceKey(member.id, day)];
     if (edited != null) return edited;
     if (sameDay(day, shopNow())) return member.today;
-    if (day.isAfter(shopNow())) return AttendanceMark.unmarked;
-    if (day.weekday == DateTime.monday) return AttendanceMark.weeklyOff;
-    final n = (member.code.hashCode + day.day).abs() % 11;
-    if (n == 0) return AttendanceMark.absent;
-    if (n == 1) return AttendanceMark.halfDay;
-    if (n == 2) return AttendanceMark.leave;
-    return AttendanceMark.present;
+    return AttendanceMark.unmarked;
   }
 
   Availability checkAvailability({required String serviceId, String? staffId}) {
@@ -355,6 +363,9 @@ class CrmState {
     String? activeBranchId,
     List<ActivityEntry>? activity,
     List<ShopNotification>? notifications,
+    List<CrmLogin>? logins,
+    Object? serverExpectedCash = _unset,
+    Map<String, dynamic>? ownerDash,
     List<StaffMember>? staff,
     List<Booking>? bookings,
     List<Bill>? bills,
@@ -424,6 +435,9 @@ class CrmState {
       activeBranchId: targetId,
       activity: activity ?? this.activity,
       notifications: notifications ?? this.notifications,
+      logins: logins ?? this.logins,
+      serverExpectedCash: identical(serverExpectedCash, _unset) ? this.serverExpectedCash : serverExpectedCash as double?,
+      ownerDash: ownerDash ?? this.ownerDash,
     );
   }
 }

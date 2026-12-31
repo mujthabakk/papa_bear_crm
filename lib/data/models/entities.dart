@@ -1,10 +1,21 @@
 import 'package:papa_bear_crm/data/models/enums.dart';
 
 class Session {
-  const Session({required this.role, required this.displayName});
+  const Session({
+    required this.role,
+    required this.displayName,
+    this.userId = '',
+    this.email = '',
+    this.branchId = '',
+  });
 
   final UserRole role;
   final String displayName;
+  final String userId;
+  final String email;
+
+  /// Working branch of this login on the server.
+  final String branchId;
 
   bool get isOwner => role.isOwner;
 }
@@ -250,6 +261,8 @@ class BillLine {
     required this.staffName,
     this.isProduct = false,
     this.productId,
+    this.serviceId,
+    this.staffId,
   });
 
   final String name;
@@ -258,6 +271,8 @@ class BillLine {
   final String staffName;
   final bool isProduct;
   final String? productId;
+  final String? serviceId;
+  final String? staffId;
 
   double get amount => price * qty;
 }
@@ -293,6 +308,8 @@ class Bill {
     required this.tender,
     this.note,
     this.voided = false,
+    this.serverTotal,
+    this.serverBalance,
   });
 
   final String id;
@@ -307,9 +324,13 @@ class Bill {
   final String? note;
   final bool voided;
 
+  /// Totals worked out by the server (tax, dues collected later). Preferred when present.
+  final double? serverTotal;
+  final double? serverBalance;
+
   double get subtotal => lines.fold(0, (sum, line) => sum + line.amount);
-  double get total => subtotal - discount;
-  double get balance => total - tender.total;
+  double get total => serverTotal ?? subtotal - discount;
+  double get balance => serverBalance ?? total - tender.total;
 
   Bill copyWith({bool? voided}) {
     return Bill(
@@ -324,6 +345,8 @@ class Bill {
       tender: tender,
       note: note,
       voided: voided ?? this.voided,
+      serverTotal: serverTotal,
+      serverBalance: serverBalance,
     );
   }
 }
@@ -746,7 +769,12 @@ class SalaryDraft {
     this.paidMode,
     this.paidOn,
     this.reference,
+    this.server = const {},
   });
+
+  /// Amounts worked out by the server: per_day, base, unpaid_deduction, ot,
+  /// gross, deductions, net. The app shows these instead of its own maths.
+  final Map<String, double> server;
 
   final String id;
   final String staffId;
@@ -776,21 +804,21 @@ class SalaryDraft {
   final DateTime? paidOn;
   final String? reference;
 
-  double get perDay => workingDays == 0 ? 0 : monthlySalary / workingDays;
+  double get perDay => server['per_day'] ?? (workingDays == 0 ? 0 : monthlySalary / workingDays);
   double get unpaidDays => unpaidLeave + (halfDays * 0.5);
   double get payableDays => present + (halfDays * 0.5);
   bool get _keepsMonthlyBase => payKind == PayKind.monthly || payKind == PayKind.salaryPlusCommission;
-  double get basePay => switch (payKind) {
+  double get basePay => server['base'] ?? switch (payKind) {
     PayKind.monthly || PayKind.salaryPlusCommission => monthlySalary,
     PayKind.daily => dailyRate * payableDays,
     PayKind.hourly => hourlyRate * hoursWorked,
     PayKind.commissionOnly => 0,
   };
-  double get unpaidDeduction => _keepsMonthlyBase ? unpaidDays * perDay : 0;
-  double get overtimePay => overtimeHours * overtimeRate;
-  double get gross => basePay + overtimePay + commission + bonus;
-  double get deductions => unpaidDeduction + advanceRecovery + otherDeduction;
-  double get net => gross - deductions;
+  double get unpaidDeduction => server['unpaid_deduction'] ?? (_keepsMonthlyBase ? unpaidDays * perDay : 0);
+  double get overtimePay => server['ot'] ?? overtimeHours * overtimeRate;
+  double get gross => server['gross'] ?? basePay + overtimePay + commission + bonus;
+  double get deductions => server['deductions'] ?? unpaidDeduction + advanceRecovery + otherDeduction;
+  double get net => server['net'] ?? gross - deductions;
 
   SalaryDraft copyWith({
     double? bonus,
@@ -832,6 +860,26 @@ class SalaryDraft {
       paidMode: paidMode ?? this.paidMode,
       paidOn: paidOn ?? this.paidOn,
       reference: reference ?? this.reference,
+      server: server,
     );
   }
+}
+
+/// A CRM login account (owner or reception). Not a floor staff member.
+class CrmLogin {
+  const CrmLogin({
+    required this.id,
+    required this.name,
+    required this.email,
+    required this.role,
+    required this.active,
+    this.branchId = '',
+  });
+
+  final String id;
+  final String name;
+  final String email;
+  final UserRole role;
+  final bool active;
+  final String branchId;
 }

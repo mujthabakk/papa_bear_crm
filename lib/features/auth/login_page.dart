@@ -5,7 +5,7 @@ import 'package:papa_bear_crm/core/theme/pb_theme.dart';
 import 'package:papa_bear_crm/core/widgets/bear_mark.dart';
 import 'package:papa_bear_crm/core/widgets/pb_controls.dart';
 import 'package:papa_bear_crm/core/widgets/pb_toast.dart';
-import 'package:papa_bear_crm/data/mock/crm_controller.dart';
+import 'package:papa_bear_crm/data/crm/crm_controller.dart';
 
 class LoginPage extends ConsumerStatefulWidget {
   const LoginPage({super.key});
@@ -15,28 +15,36 @@ class LoginPage extends ConsumerStatefulWidget {
 }
 
 class _LoginPageState extends ConsumerState<LoginPage> {
-  UserRole _role = UserRole.receptionist;
+  final _email = TextEditingController();
   final _password = TextEditingController();
   String? _error;
+  bool _busy = false;
 
   @override
   void dispose() {
+    _email.dispose();
     _password.dispose();
     super.dispose();
   }
 
-  void _enter() {
-    final error = ref.read(crmProvider.notifier).login(_role, _password.text);
-    if (error != null) {
-      setState(() => _error = error);
-      showPbToast(context, error);
-      return;
-    }
+  Future<void> _enter() async {
+    if (_busy) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    final error = await ref.read(crmProvider.notifier).login(_email.text, _password.text);
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      _error = error;
+    });
+    if (error != null) showPbToast(context, error);
   }
 
   @override
   Widget build(BuildContext context) {
-    final shop = ref.watch(crmProvider.select((state) => state.shop));
+    final boot = ref.watch(crmBootProvider);
     final wide = MediaQuery.sizeOf(context).width >= 960;
 
     final brand = Container(
@@ -51,12 +59,9 @@ class _LoginPageState extends ConsumerState<LoginPage> {
           Text('Shop CRM', style: PbText.display(wide ? 36 : 28, color: PbColors.honey, weight: 500)),
           const SizedBox(height: 16),
           Text(
-            'Two logins for every branch. The counter works one branch. The owner manages all of them.',
+            'Reception runs one branch at the counter. The owner manages all of them.',
             style: PbText.body(16, color: const Color(0xFFE7D8C6)),
           ),
-          const SizedBox(height: 28),
-          Text(shop.name, style: PbText.body(14, weight: FontWeight.w600, color: PbColors.honey)),
-          Text(shop.address, style: PbText.body(13, color: const Color(0xFFCBB8A4))),
         ],
       ),
     );
@@ -68,42 +73,40 @@ class _LoginPageState extends ConsumerState<LoginPage> {
           padding: const EdgeInsets.all(28),
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 440),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('SIGN IN', style: PbText.body(11, weight: FontWeight.w600, color: PbColors.honeyDeep, letterSpacing: 1.4)),
-                const SizedBox(height: 8),
-                Text('Who is at the desk?', style: PbText.display(34)),
-                const SizedBox(height: 18),
-                _RoleCard(
-                  title: 'Reception',
-                  detail: 'Bills, cash, attendance, leave requests and stock.',
-                  selected: _role == UserRole.receptionist,
-                  passwordHint: 'desk1234',
-                  onTap: () => setState(() => _role = UserRole.receptionist),
-                ),
-                const SizedBox(height: 10),
-                _RoleCard(
-                  title: 'Owner / Manager',
-                  detail: 'Full shop view, leave, salary, reports and settings.',
-                  selected: _role == UserRole.owner,
-                  passwordHint: 'owner1234',
-                  onTap: () => setState(() => _role = UserRole.owner),
-                ),
-                const SizedBox(height: 18),
-                PbField(label: 'Password', controller: _password, hint: 'Preview password is on the card'),
-                if (_error != null) ...[
-                  const SizedBox(height: 8),
-                  Text(_error!, style: PbText.body(13, color: PbColors.clay)),
-                ],
-                const SizedBox(height: 16),
-                PbButton(
-                  label: _role == UserRole.owner ? 'Enter the office' : 'Enter the counter',
-                  expand: true,
-                  onPressed: _enter,
-                ),
-              ],
-            ),
+            child: boot.isLoading || _busy
+                ? Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const CircularProgressIndicator(),
+                      const SizedBox(height: 16),
+                      Text(_busy ? 'Opening the shop…' : 'Checking your login…', style: PbText.body(15, color: PbColors.inkSoft)),
+                    ],
+                  )
+                : AutofillGroup(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('SIGN IN', style: PbText.body(11, weight: FontWeight.w600, color: PbColors.honeyDeep, letterSpacing: 1.4)),
+                        const SizedBox(height: 8),
+                        Text('Welcome back', style: PbText.display(34)),
+                        const SizedBox(height: 6),
+                        Text(
+                          'Use the email and password the shop owner gave you. The app opens the counter or the office for your login.',
+                          style: PbText.body(14, color: PbColors.inkSoft),
+                        ),
+                        const SizedBox(height: 18),
+                        PbField(label: 'Email', controller: _email, hint: 'name@shop.com', keyboard: TextInputType.emailAddress),
+                        const SizedBox(height: 12),
+                        PbField(label: 'Password', controller: _password, hint: 'Your password', obscure: true, onSubmitted: (_) => _enter()),
+                        if (_error != null) ...[
+                          const SizedBox(height: 8),
+                          Text(_error!, style: PbText.body(13, color: PbColors.clay)),
+                        ],
+                        const SizedBox(height: 16),
+                        PbButton(label: 'Sign in', expand: true, onPressed: _enter),
+                      ],
+                    ),
+                  ),
           ),
         ),
       ),
@@ -128,70 +131,6 @@ class _LoginPageState extends ConsumerState<LoginPage> {
         Expanded(flex: 6, child: brand),
         Expanded(flex: 5, child: form),
       ],
-    );
-  }
-}
-
-class _RoleCard extends StatelessWidget {
-  const _RoleCard({
-    required this.title,
-    required this.detail,
-    required this.selected,
-    required this.passwordHint,
-    required this.onTap,
-  });
-
-  final String title;
-  final String detail;
-  final bool selected;
-  final String passwordHint;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: selected ? PbColors.ink : PbColors.paper,
-      borderRadius: BorderRadius.circular(20),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(20),
-        child: Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: selected ? PbColors.ink : PbColors.line),
-          ),
-          child: Row(
-            children: [
-              Container(
-                width: 14,
-                height: 14,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: selected ? PbColors.honey : Colors.transparent,
-                  border: Border.all(color: selected ? PbColors.honey : PbColors.muted, width: 2),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(title, style: PbText.body(16, weight: FontWeight.w600, color: selected ? PbColors.cream : PbColors.ink)),
-                    const SizedBox(height: 2),
-                    Text(detail, style: PbText.body(13, color: selected ? const Color(0xFFD9CBBC) : PbColors.inkSoft)),
-                    const SizedBox(height: 6),
-                    Text(
-                      'Preview password  $passwordHint',
-                      style: PbText.body(12, weight: FontWeight.w600, color: selected ? PbColors.honey : PbColors.honeyDeep),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
     );
   }
 }

@@ -4,7 +4,8 @@ import 'package:papa_bear_crm/core/format/pb_format.dart';
 import 'package:papa_bear_crm/core/theme/pb_colors.dart';
 import 'package:papa_bear_crm/core/theme/pb_theme.dart';
 import 'package:papa_bear_crm/core/widgets/pb_controls.dart';
-import 'package:papa_bear_crm/data/mock/crm_controller.dart';
+import 'package:papa_bear_crm/core/widgets/pb_toast.dart';
+import 'package:papa_bear_crm/data/crm/crm_controller.dart';
 import 'package:papa_bear_crm/features/receptionist/billing/bill_modal.dart';
 
 class WaitingPage extends ConsumerWidget {
@@ -46,8 +47,9 @@ class WaitingPage extends ConsumerWidget {
                       children: [
                         PbButton(
                           label: 'Seat and bill',
-                          onPressed: () {
-                            ref.read(crmProvider.notifier).removeWaiting(entry.id);
+                          onPressed: () async {
+                            final removed = await pbRun(context, ref.read(crmProvider.notifier).removeWaiting(entry.id));
+                            if (!removed || !context.mounted) return;
                             showBillModal(
                               context,
                               seed: BillSeed(name: entry.name, phone: entry.phone, serviceId: entry.serviceId),
@@ -57,7 +59,7 @@ class WaitingPage extends ConsumerWidget {
                         PbButton(
                           label: 'Remove',
                           primary: false,
-                          onPressed: () => ref.read(crmProvider.notifier).removeWaiting(entry.id),
+                          onPressed: () => pbRun(context, ref.read(crmProvider.notifier).removeWaiting(entry.id)),
                         ),
                       ],
                     ),

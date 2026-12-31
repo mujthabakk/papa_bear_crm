@@ -7,7 +7,7 @@ import 'package:papa_bear_crm/core/theme/pb_colors.dart';
 import 'package:papa_bear_crm/core/theme/pb_theme.dart';
 import 'package:papa_bear_crm/core/widgets/pb_controls.dart';
 import 'package:papa_bear_crm/core/widgets/pb_toast.dart';
-import 'package:papa_bear_crm/data/mock/crm_controller.dart';
+import 'package:papa_bear_crm/data/crm/crm_controller.dart';
 import 'package:papa_bear_crm/features/owner/settings/settings_forms.dart';
 
 class ShopSettingsPage extends ConsumerWidget {
@@ -133,7 +133,11 @@ class AccessSettingsPage extends ConsumerWidget {
               PbButton(
                 label: shop.receptionistEnabled ? 'Disable' : 'Enable',
                 primary: false,
-                onPressed: () => ref.read(crmProvider.notifier).setReceptionistEnabled(!shop.receptionistEnabled),
+                onPressed: () => pbRun(
+                  context,
+                  ref.read(crmProvider.notifier).setReceptionistEnabled(!shop.receptionistEnabled),
+                  done: shop.receptionistEnabled ? 'Reception login disabled. Open sessions were ended.' : 'Reception login enabled',
+                ),
               ),
             ],
           ),
@@ -212,7 +216,7 @@ class RulesSettingsPage extends ConsumerWidget {
               PbButton(
                 label: shop.commissionEnabled ? 'Turn off' : 'Turn on',
                 primary: false,
-                onPressed: () => ref.read(crmProvider.notifier).setCommission(!shop.commissionEnabled, shop.commissionPercent),
+                onPressed: () => pbRun(context, ref.read(crmProvider.notifier).setCommission(!shop.commissionEnabled, shop.commissionPercent)),
               ),
             ],
           ),

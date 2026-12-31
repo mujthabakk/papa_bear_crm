@@ -5,7 +5,8 @@ import 'package:papa_bear_crm/core/format/pb_format.dart';
 import 'package:papa_bear_crm/core/theme/pb_colors.dart';
 import 'package:papa_bear_crm/core/theme/pb_theme.dart';
 import 'package:papa_bear_crm/core/widgets/pb_controls.dart';
-import 'package:papa_bear_crm/data/mock/crm_controller.dart';
+import 'package:papa_bear_crm/core/widgets/pb_toast.dart';
+import 'package:papa_bear_crm/data/crm/crm_controller.dart';
 import 'package:papa_bear_crm/core/navigation/role_path.dart';
 
 String _payValue(StaffMember member) {
@@ -37,7 +38,7 @@ class StaffDetailPage extends ConsumerWidget {
         PbButton(label: 'Back', primary: false, onPressed: () => context.go(rolePath(context, '/staff'))),
         PbButton(
           label: member.active ? 'Mark inactive' : 'Reactivate',
-          onPressed: () => ref.read(crmProvider.notifier).setStaffActive(id, !member.active),
+          onPressed: () => pbRun(context, ref.read(crmProvider.notifier).setStaffActive(id, !member.active)),
         ),
       ],
       children: [

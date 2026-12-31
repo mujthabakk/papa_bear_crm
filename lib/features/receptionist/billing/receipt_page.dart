@@ -5,8 +5,9 @@ import 'package:papa_bear_crm/core/format/pb_format.dart';
 import 'package:papa_bear_crm/core/theme/pb_colors.dart';
 import 'package:papa_bear_crm/core/theme/pb_theme.dart';
 import 'package:papa_bear_crm/core/widgets/pb_controls.dart';
+import 'package:papa_bear_crm/core/widgets/pb_modal.dart';
 import 'package:papa_bear_crm/core/widgets/pb_toast.dart';
-import 'package:papa_bear_crm/data/mock/crm_controller.dart';
+import 'package:papa_bear_crm/data/crm/crm_controller.dart';
 import 'package:papa_bear_crm/core/navigation/role_path.dart';
 
 class ReceiptPage extends ConsumerWidget {
@@ -34,12 +35,15 @@ class ReceiptPage extends ConsumerWidget {
           onPressed: () => context.canPop() ? context.pop() : context.go(rolePath(context, '/bills')),
         ),
         PbButton(label: 'Share on WhatsApp', onPressed: () => showPbToast(context, 'WhatsApp share is ready in the full build. This preview keeps the bill on screen.')),
+        if (!bill.voided && bill.balance > 0.5)
+          PbButton(label: 'Collect ${inr(bill.balance)}', onPressed: () => _collect(context, ref, bill)),
         if (state.session?.isOwner == true && !bill.voided)
           PbButton(
             label: 'Void bill',
             primary: false,
-            onPressed: () {
-              final error = ref.read(crmProvider.notifier).voidBill(bill.id);
+            onPressed: () async {
+              final error = await (ref.read(crmProvider.notifier).voidBill(bill.id));
+              if (!context.mounted) return;
               showPbToast(context, error ?? 'Bill voided');
             },
           ),
@@ -111,4 +115,47 @@ class ReceiptPage extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// Collects a pending due. The money counts in today's drawer.
+void _collect(BuildContext context, WidgetRef ref, Bill bill) {
+  final cash = TextEditingController();
+  final upi = TextEditingController();
+  final card = TextEditingController();
+  showPbModal<void>(
+    context: context,
+    kicker: 'Pending due',
+    title: 'Collect ${inr(bill.balance)}',
+    subtitle: '${bill.customerName} · ${bill.number}. Cash goes into today\'s drawer.',
+    child: FormBody(
+      footer: ModalFooter(
+        children: [
+          PbButton(label: 'Cancel', primary: false, onPressed: () => Navigator.of(context).pop()),
+          PbButton(
+            label: 'Save payment',
+            onPressed: () => pbRun(
+              context,
+              ref.read(crmProvider.notifier).collectDue(
+                bill.id,
+                Tender(
+                  cash: double.tryParse(cash.text) ?? 0,
+                  upi: double.tryParse(upi.text) ?? 0,
+                  card: double.tryParse(card.text) ?? 0,
+                ),
+              ),
+              done: 'Payment saved',
+              pop: true,
+            ),
+          ),
+        ],
+      ),
+      children: [
+        PbField(label: 'Cash', controller: cash, number: true, hint: '0'),
+        const SizedBox(height: 8),
+        PbField(label: 'UPI', controller: upi, number: true, hint: '0'),
+        const SizedBox(height: 8),
+        PbField(label: 'Card', controller: card, number: true, hint: '0'),
+      ],
+    ),
+  );
 }
